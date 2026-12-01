@@ -2673,6 +2673,8 @@ impl Checker {
                     && let Some(Resolved::Sym(param)) = self.resolve(&param.key())
                     && matches!(&self.a.symbols[param].kind, SymKind::Var(v) if v.ty == Type::Untyped) =>
             {
+                // A subrange type's bounds, as for its name above.
+                bounds = self.subrange_types.get(&sym).map(|&(_, lo, hi)| (lo, hi));
                 Some(ty.clone())
             }
             _ => None,

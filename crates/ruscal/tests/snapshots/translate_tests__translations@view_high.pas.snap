@@ -16,9 +16,33 @@ input_file: tests/translate/view_high.pas
 
 use ruscal_runtime::prelude::*;
 
-// High, Low and SizeOf of an untyped parameter seen as an array type.
+// High, Low and SizeOf of an untyped parameter seen as an array type, and
+// High and Low of one seen as a subrange type (its bounds, not its host
+// type's).
 /// Pascal: `array[1..4] of Word`
 type TWords = PArray<u16, 1, 4>;
+
+/// Pascal: `(Red, Green, Blue)`
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum TColor {
+    #[default]
+    Red,
+    Green,
+    Blue,
+}
+
+// Pascal enumerations are ordinal types: they can index arrays, drive
+// `for` loops and go through `Succ`/`Pred`. These impls connect the enum
+// to the runtime's support for that.
+impl Ordinal for TColor {
+    fn ord(self) -> i64 {
+        self as i64
+    }
+}
+
+impl Enumerated for TColor {
+    const VALUES: &'static [Self] = &[TColor::Red, TColor::Green, TColor::Blue];
+}
 
 /// Pascal: `procedure Show(var Data);`
 fn show(data: &mut dyn ByteView) {
@@ -27,6 +51,9 @@ fn show(data: &mut dyn ByteView) {
     // writes them back into the variable.
     let data = Bytes::of(data);
     pwriteln!(TWords::LOW, " ", TWords::HIGH, " ", 8);
+    pwriteln!(1, " ", 10);
+    pwriteln!(b'a', " ", b'f');
+    pwriteln!(TColor::Red as i16, " ", TColor::Green as i16);
 }
 
 /// The main program: the `begin ... end.` block of `ViewHigh`.
