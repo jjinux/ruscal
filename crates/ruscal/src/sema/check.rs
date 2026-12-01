@@ -2662,6 +2662,19 @@ impl Checker {
                 },
                 _ => None,
             },
+            // ...or an untyped parameter seen as a type (`High(TWords(Data))`):
+            // the type's.
+            ExprKind::Call { callee, args }
+                if args.len() == 1
+                    && let ExprKind::Name(id) = &callee.kind
+                    && let Some(Resolved::Sym(sym)) = self.resolve(&id.key())
+                    && let SymKind::TypeName(ty) = &self.a.symbols[sym].kind
+                    && let ExprKind::Name(param) = &args[0].kind
+                    && let Some(Resolved::Sym(param)) = self.resolve(&param.key())
+                    && matches!(&self.a.symbols[param].kind, SymKind::Var(v) if v.ty == Type::Untyped) =>
+            {
+                Some(ty.clone())
+            }
             _ => None,
         };
         // ...or a variable.
