@@ -3,10 +3,14 @@ source: crates/ruscal/tests/translate_tests.rs
 expression: error
 input_file: tests/errors/pointer_memory_cast.pas
 ---
-pointer_memory_cast.pas:12:4: error: Ruscal can't see a `Pointer`'s memory as a TRec through a type cast; cast the pointer instead: `PT(P)^`, with `PT = ^TRec`
+pointer_memory_cast.pas:13:4: error: Ruscal can't see a `Pointer`'s memory as `TRec` through a type cast; cast the pointer instead: `PRec(P)^`, with `PRec = ^TRec`
    TRec(P^).A := 3;
    ^^^^^^^^
 
-pointer_memory_cast.pas:13:12: error: Ruscal can't see a `Pointer`'s memory as a TRec through a type cast; cast the pointer instead: `PT(P)^`, with `PT = ^TRec`
+pointer_memory_cast.pas:14:12: error: Ruscal can't see a `Pointer`'s memory as `TRec` through a type cast; cast the pointer instead: `PRec(P)^`, with `PRec = ^TRec`
    WriteLn(TRec(P^).B);
            ^^^^^^^^
+
+pointer_memory_cast.pas:15:4: error: Ruscal can't see a `Pointer`'s memory as `TWords` through a type cast; cast the pointer instead: `PWords(P)^`, with `PWords = ^TWords`
+   TWords(P^)[1] := 3;
+   ^^^^^^^^^^
