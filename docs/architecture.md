@@ -88,7 +88,9 @@ foo.pas (+ units)                                   out/foo/
   (if available) so our formatter does not need to be perfect.
 - **driver**: writes a Cargo project, optionally runs `cargo build` /
   `cargo run`. The CLI is `ruscal build foo.pas`, `ruscal run foo.pas`,
-  `ruscal emit foo.pas` (print the Rust), and `ruscal fmt`. A second
+  `ruscal emit foo.pas` (print the Rust), and `ruscal fmt`. On Unix,
+  `ruscal run` replaces itself with `cargo run` (`exec`), which replaces
+  itself with the program, so killing it stops the program too. A second
   binary, `tpc` (`src/bin/tpc.rs`), takes Turbo Pascal's `TPC.EXE` command
   line: it builds in a cache directory and copies the executable next to
   the source; `-U` adds unit directories and `-$` switches act as
