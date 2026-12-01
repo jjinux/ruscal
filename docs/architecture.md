@@ -1301,8 +1301,11 @@ window meanwhile (§19).
   Threads: the program draws on its worker thread into a `Mutex`-protected
   screen; the main thread (`graph::window::main_loop`, called from `run`)
   opens and closes the window when asked through an atomic state variable,
-  copies the screen into it at 60 fps, and queues keys (a `Mutex<VecDeque>`
-  plus `Condvar`). Closing the window ends the program.
+  copies the screen into it at up to 60 fps, and queues keys (a
+  `Mutex<VecDeque>` plus `Condvar`). It copies only when the program has
+  touched the screen since the last frame (an atomic flag, `CHANGED`), and
+  twice a second anyway, so a program waiting in `ReadKey` uses about 1% of
+  a CPU instead of a quarter. Closing the window ends the program.
 
   Changed from the plan, and why: colour numbers rather than `u32` pixels,
   because `GetPixel` returns colour numbers and `SetBkColor`/`SetPalette`

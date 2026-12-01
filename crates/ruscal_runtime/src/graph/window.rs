@@ -7,7 +7,8 @@
 //! - The program thread draws into the shared [`SCREEN`](super::SCREEN) and
 //!   asks for the window to open or close by setting [`STATE`].
 //! - The main thread runs [`main_loop`]: it opens and closes the window when
-//!   asked, copies the screen into it about 60 times a second, and queues
+//!   asked, copies the screen into it (up to 60 times a second, when the
+//!   program has drawn something, and twice a second anyway), and queues
 //!   the keys typed into it for `ReadKey`.
 //!
 //! With `RUSCAL_GRAPH=headless`, or when no window can be opened (no
@@ -34,6 +35,10 @@ const CLOSE_REQUESTED: u8 = 3;
 const HEADLESS: u8 = 4;
 
 static STATE: AtomicU8 = AtomicU8::new(CLOSED);
+
+/// At 60 frames a second, redraw at least twice a second even when the
+/// program hasn't drawn anything.
+const REDRAW_ANYWAY: u32 = 30;
 
 /// Keys typed into the window, as `ReadKey` returns them (a special key is
 /// two entries: 0, then its scan code). `Condvar` lets `ReadKey` sleep until
@@ -165,6 +170,8 @@ fn special_keys(window: &Window) -> Vec<u8> {
 pub(crate) fn main_loop(worker: &JoinHandle<()>) {
     let mut window: Option<Window> = None;
     let mut buffer = vec![0u32; WIDTH * HEIGHT];
+    // Frames since the screen was last copied into the window.
+    let mut idle_frames = 0;
     while !worker.is_finished() {
         match STATE.load(Ordering::SeqCst) {
             OPEN_REQUESTED => {
@@ -174,6 +181,7 @@ pub(crate) fn main_loop(worker: &JoinHandle<()>) {
                         w.set_target_fps(60);
                         w.set_input_callback(Box::new(Typed));
                         window = Some(w);
+                        idle_frames = REDRAW_ANYWAY; // show it at once
                         STATE.store(OPEN, Ordering::SeqCst);
                     }
                     Err(e) => {
@@ -196,12 +204,20 @@ pub(crate) fn main_loop(worker: &JoinHandle<()>) {
                     crate::io::shutdown();
                     std::process::exit(0);
                 }
-                if let Some(screen) = super::SCREEN.lock().unwrap().as_ref() {
-                    screen.render(&mut buffer);
+                // Copy the screen only if the program drew since the last
+                // frame, or now and then anyway (to be safe after the
+                // window is resized or uncovered). Both calls process the
+                // window's events and sleep to keep to the frame rate.
+                if super::take_changed() || idle_frames >= REDRAW_ANYWAY {
+                    if let Some(screen) = super::SCREEN.lock().unwrap().as_ref() {
+                        screen.render(&mut buffer);
+                    }
+                    let _ = w.update_with_buffer(&buffer, WIDTH, HEIGHT);
+                    idle_frames = 0;
+                } else {
+                    w.update();
+                    idle_frames += 1;
                 }
-                // This also processes the window's events, and sleeps to
-                // keep to the target frame rate.
-                let _ = w.update_with_buffer(&buffer, WIDTH, HEIGHT);
                 push_keys(&special_keys(w));
             }
             None => std::thread::sleep(Duration::from_millis(5)),
