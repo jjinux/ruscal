@@ -496,6 +496,14 @@ impl<'a> Codegen<'a> {
                     _ => return None,
                 }
             }
+            // `High(TWords(Data))`, an untyped parameter seen as a type: the
+            // type's bound, `TWords::HIGH`, with no need to read the bytes.
+            (ExprKind::Call { callee, .. }, _)
+                if let Some(&sym) = self.a.refs.get(&callee.id)
+                    && let SymKind::TypeName(ty) = &self.a.sym(sym).kind =>
+            {
+                (ty.concrete(), Some(self.a.sym(sym).rust_name.clone()))
+            }
             _ if self.a.types.contains_key(&arg.id) => (self.a.type_of(arg.id).concrete(), None),
             _ => return None,
         };
@@ -523,8 +531,12 @@ impl<'a> Codegen<'a> {
             SymKind::Builtin(Builtin::Low) => false,
             _ => return None,
         };
-        let ExprKind::Name(_) = arg.kind else { return None };
-        let sym_id = *self.a.refs.get(&arg.id)?;
+        let sym_id = match &arg.kind {
+            ExprKind::Name(_) => *self.a.refs.get(&arg.id)?,
+            // `High(Integer(Data))`: the type's limit, `i16::MAX`.
+            ExprKind::Call { callee, .. } => *self.a.refs.get(&callee.id)?,
+            _ => return None,
+        };
         if let Some((lo, hi)) = self.a.subrange_exprs.get(&sym_id) {
             return Some(Limit::Bound(if high { hi.clone() } else { lo.clone() }));
         }
@@ -1325,7 +1337,7 @@ impl<'a> Codegen<'a> {
     /// `e`, but a constant with a `SizeOf` in it in the integer type TP
     /// works it out in, so it keeps its name: an index or an `in` operand
     /// (`a[Point::SERIALIZED_SIZE as i16 + 1]`), which take any ordinal.
-    fn sized_constant(&mut self, e: &Expr) -> Code {
+    pub(super) fn sized_constant(&mut self, e: &Expr) -> Code {
         let ty = self.a.type_of(e.id).clone();
         if matches!(ty, Type::IntLit(_)) && self.uses_sizeof(e) && !self.uses_array_bound(e) {
             self.coerce(e, &ty.concrete())

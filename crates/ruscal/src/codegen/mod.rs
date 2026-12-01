@@ -2520,7 +2520,8 @@ impl<'a> Codegen<'a> {
                 code.0
             }
             None if scrutinee_ty == Type::Char => self.coerce(scrutinee, &Type::Char).0,
-            None => self.expr(scrutinee).0,
+            // `case SizeOf(Rec) of` keeps the name: `match Rec::SERIALIZED_SIZE as i16`.
+            None => self.sized_constant(scrutinee).0,
         };
         let scrutinee_code = self.with_after(scrutinee_code);
         self.line(format!("match {scrutinee_code} {{"));

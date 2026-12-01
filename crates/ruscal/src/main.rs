@@ -129,7 +129,7 @@ fn run(command: Cmd) -> Result<ExitCode, String> {
         Cmd::Fmt { files, check, crlf } => fmt(&files, check, crlf),
         Cmd::Run { file, out, args } => {
             let (dir, _) = project(&file, out)?;
-            cargo(&dir, &["run", "--quiet", "--"], &args)
+            run_program(&dir, &args)
         }
         Cmd::ToJson { source, data, type_name, out } => {
             let options = ruscal::driver::Options::default();
@@ -200,19 +200,40 @@ fn library(file: &Path, out: Option<PathBuf>) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// `cargo run` the project in `dir`. On Unix, `ruscal` becomes cargo
+/// (`exec` replaces this process), and cargo in turn becomes the program,
+/// so the three are one process: killing it (a timeout's `kill`, which,
+/// unlike Ctrl-C, doesn't signal the whole process group) stops the
+/// program instead of leaving it running, orphaned.
+fn run_program(dir: &Path, program_args: &[String]) -> Result<ExitCode, String> {
+    let mut command = cargo_command(dir, &["run", "--quiet", "--"], program_args);
+    #[cfg(unix)]
+    {
+        // `CommandExt::exec` returns only if it couldn't start cargo.
+        use std::os::unix::process::CommandExt;
+        let error = command.exec();
+        Err(format!("cannot run cargo: {error}"))
+    }
+    #[cfg(not(unix))]
+    status(&mut command)
+}
+
 fn cargo(dir: &Path, cargo_args: &[&str], program_args: &[String]) -> Result<ExitCode, String> {
+    status(&mut cargo_command(dir, cargo_args, program_args))
+}
+
+fn cargo_command(dir: &Path, cargo_args: &[&str], program_args: &[String]) -> Command {
     // `--manifest-path` rather than running cargo in `dir`, so the program
     // starts in the user's current directory: relative file names and drive
     // mappings like `RUSCAL_DRIVE_A=examples` mean what they'd expect.
     let (command, flags) = cargo_args.split_first().expect("a cargo command");
-    let status = Command::new("cargo")
-        .arg(command)
-        .arg("--manifest-path")
-        .arg(dir.join("Cargo.toml"))
-        .args(flags)
-        .args(program_args)
-        .status()
-        .map_err(|e| format!("cannot run cargo: {e}"))?;
-    // Pass the program's exit code through, so `Halt(3)` exits with 3.
+    let mut cargo = Command::new("cargo");
+    cargo.arg(command).arg("--manifest-path").arg(dir.join("Cargo.toml")).args(flags).args(program_args);
+    cargo
+}
+
+/// Run `command` and pass its exit code through, so `Halt(3)` exits with 3.
+fn status(command: &mut Command) -> Result<ExitCode, String> {
+    let status = command.status().map_err(|e| format!("cannot run cargo: {e}"))?;
     Ok(ExitCode::from(status.code().unwrap_or(1) as u8))
 }

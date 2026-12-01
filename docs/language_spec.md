@@ -276,7 +276,8 @@ own below.
 - Untyped `var` parameters (`procedure Dump(var Data; Size: Word)`): the
   routine sees the caller's variable as TP's bytes, through a typecast
   (`TBytes(Data)[i]`, read or written; `TRec(Data)` read, or assigned as a
-  whole, or `with TRec(Data) do`), and can pass it on. An argument can start inside a variable
+  whole, or `with TRec(Data) do`; `High`, `Low` and `SizeOf` of one,
+  `High(TWords(Data))`), and can pass it on. An argument can start inside a variable
   (`Dump(s[1], 3)`, `Dump(buf[10], 5)`). The bytes are copied in and
   written back when the routine returns; nothing else can see the
   variable in between, so a program can't tell
@@ -342,7 +343,8 @@ TP 5.5's object-oriented programming.
   p^, n)`, `Move(p^, x, n)`). `GetMem` for a typed pointer allocates the
   whole type, which covers the dynamic-array idiom (`GetMem(a, n *
   SizeOf(Integer))` with `a: ^array[0..999] of Integer`). `FreeMem(p,
-  Size)` frees either
+  Size)` frees either. A type cast of the memory itself, `TRec(p^).A`, is
+  an error that asks for a typed pointer instead, `PRec(p)^.A`
 - `FillChar` and `Move` on any variables, as TP's bytes: between
   different types, part of a record or array, with any value. A count past
   the end of a variable is runtime error 201 (TP overwrote whatever came

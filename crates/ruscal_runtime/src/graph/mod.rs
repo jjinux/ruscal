@@ -22,7 +22,7 @@ mod screen;
 pub(crate) mod window;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicI16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI16, Ordering};
 
 use screen::{HEIGHT, Screen, WIDTH, WriteMode, image_bytes};
 
@@ -91,12 +91,28 @@ pub struct ViewPortType {
 /// (main thread) reads it while the program (worker thread) draws.
 static SCREEN: Mutex<Option<Screen>> = Mutex::new(None);
 
+/// Whether the program may have changed the screen since the window last
+/// showed it. The window redraws only then, so a program waiting in
+/// `ReadKey` doesn't keep a CPU busy copying the same picture.
+static CHANGED: AtomicBool = AtomicBool::new(false);
+
+/// Did the screen change since the last call? (Clears the flag.)
+pub(crate) fn take_changed() -> bool {
+    CHANGED.swap(false, Ordering::SeqCst)
+}
+
 /// Run `f` on the screen. Turbo Pascal ignores drawing before `InitGraph`
 /// (only `GraphResult` complains), and so do we: `f` isn't called, and we
 /// return the default value (0) instead.
 fn with<R: Default>(f: impl FnOnce(&mut Screen) -> R) -> R {
+    let mut screen = SCREEN.lock().unwrap();
+    // Any access counts as a change (a `GetColor` too): simpler, and only
+    // an extra frame now and then.
+    if screen.is_some() {
+        CHANGED.store(true, Ordering::SeqCst);
+    }
     // `as_mut()` turns `&mut Option<Screen>` into `Option<&mut Screen>`.
-    SCREEN.lock().unwrap().as_mut().map(f).unwrap_or_default()
+    screen.as_mut().map(f).unwrap_or_default()
 }
 
 /// Arguments arrive as any integer type; `impl Into<i32>` accepts them all.
@@ -201,6 +217,7 @@ pub fn init_graph(driver: &mut i16, mode: &mut i16, _path: impl Into<PString>) {
     *driver = VGA.into();
     *mode = VGA_HI.into();
     *SCREEN.lock().unwrap() = Some(Screen::new());
+    CHANGED.store(true, Ordering::SeqCst);
     window::open();
 }
 
@@ -228,6 +245,7 @@ pub fn restore_crt_mode() {
 /// default settings.
 pub fn set_graph_mode(_mode: impl Into<i32>) {
     *SCREEN.lock().unwrap() = Some(Screen::new());
+    CHANGED.store(true, Ordering::SeqCst);
     window::open();
 }
 
@@ -915,4 +933,20 @@ fn bmp(rgb: &[u32]) -> Vec<u8> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Drawing tells the window to redraw (it skips frames otherwise).
+    /// (Other tests may draw at the same time, so this checks only that a
+    /// draw sets the flag, never that it stays clear.)
+    #[test]
+    fn drawing_marks_the_screen_changed() {
+        SCREEN.lock().unwrap().get_or_insert_with(Screen::new);
+        take_changed();
+        with(|s| s.put_pixel(1, 1, 4));
+        assert!(take_changed());
+    }
 }

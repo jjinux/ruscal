@@ -78,3 +78,47 @@ fn an_empty_runtime_variable_is_ignored() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "hi");
 }
+
+/// Killing `ruscal run` (a timeout's `kill`, not Ctrl-C, which signals the
+/// whole process group) stops the program too, rather than leaving it
+/// running, orphaned. The program waits on stdin, which the test holds
+/// open: if it outlived `ruscal`, it would hold its stdout open too, and
+/// the read below would wait until the test gave up.
+#[cfg(unix)]
+#[test]
+fn killing_run_stops_the_program() {
+    use std::io::{BufRead, BufReader, Read};
+    use std::process::Stdio;
+    let tmp = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli_kill");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let source = tmp.join("wait.pas");
+    std::fs::write(&source, "program Wait;\nvar\n   S: string;\nbegin\n   WriteLn('ready');\n   ReadLn(S);\nend.\n")
+        .unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ruscal"))
+        .arg("run")
+        .arg(&source)
+        .arg("-o")
+        .arg(tmp.join("out"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut line = String::new();
+    stdout.read_line(&mut line).unwrap();
+    assert_eq!(line.trim(), "ready");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    // Read what's left on another thread, so a program still running
+    // can't hang the test.
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut rest = Vec::new();
+        let _ = stdout.read_to_end(&mut rest);
+        let _ = done.send(());
+    });
+    let stopped = finished.recv_timeout(std::time::Duration::from_secs(10)).is_ok();
+    drop(stdin); // lets an orphaned program finish, so it doesn't linger
+    assert!(stopped, "the program kept running after `ruscal run` was killed");
+}

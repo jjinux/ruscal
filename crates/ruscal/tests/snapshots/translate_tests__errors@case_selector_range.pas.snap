@@ -1,0 +1,8 @@
+---
+source: crates/ruscal/tests/translate_tests.rs
+expression: error
+input_file: tests/errors/case_selector_range.pas
+---
+case_selector_range.pas:5:9: error: the constant 3000000000 is out of range for LongInt
+   case 3000000000 of
+        ^^^^^^^^^^

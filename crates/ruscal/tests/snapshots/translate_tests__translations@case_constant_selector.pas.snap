@@ -36,7 +36,7 @@ impl Rec {
 /// The main program: the `begin ... end.` block of `CaseConstantSelector`.
 /// Its local variables are the Pascal program's global variables.
 fn pascal_main() {
-    match 2 {
+    match Rec::SERIALIZED_SIZE as i16 {
         2 => pwriteln!("two"),
         4 => pwriteln!("four"),
         _ => {}

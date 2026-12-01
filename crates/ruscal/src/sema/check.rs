@@ -2085,6 +2085,12 @@ impl Checker {
                 // `case 'a' of`) is typed like a literal: its labels are of
                 // its integer type, or `Char`.
                 let ty = match self.expr(scrutinee) {
+                    // Past LongInt, TP took the literal for a Real; Rust
+                    // has no integer type for it to match on here.
+                    Type::IntLit(n) if !IntKind::LongInt.contains(n) => {
+                        self.error(scrutinee.span, format!("the constant {n} is out of range for LongInt"));
+                        Type::Error
+                    }
                     ty @ Type::IntLit(_) => ty.concrete(),
                     Type::StrLit(1) => Type::Char,
                     ty => ty,
@@ -2656,6 +2662,21 @@ impl Checker {
                 },
                 _ => None,
             },
+            // ...or an untyped parameter seen as a type (`High(TWords(Data))`):
+            // the type's.
+            ExprKind::Call { callee, args }
+                if args.len() == 1
+                    && let ExprKind::Name(id) = &callee.kind
+                    && let Some(Resolved::Sym(sym)) = self.resolve(&id.key())
+                    && let SymKind::TypeName(ty) = &self.a.symbols[sym].kind
+                    && let ExprKind::Name(param) = &args[0].kind
+                    && let Some(Resolved::Sym(param)) = self.resolve(&param.key())
+                    && matches!(&self.a.symbols[param].kind, SymKind::Var(v) if v.ty == Type::Untyped) =>
+            {
+                // A subrange type's bounds, as for its name above.
+                bounds = self.subrange_types.get(&sym).map(|&(_, lo, hi)| (lo, hi));
+                Some(ty.clone())
+            }
             _ => None,
         };
         // ...or a variable.
@@ -3331,7 +3352,7 @@ impl Checker {
             {
                 self.a.refs.insert(callee.id, sym);
                 if self.place(&args[0], write) == Type::Untyped {
-                    self.view_cast(e, &target)
+                    self.view_cast(e, &args[0], &id.name, &target)
                 } else {
                     // (TP allows a same-size variable's bytes to be seen as
                     // another type here; the user, 2026-11-10: refuse it.)
@@ -3360,9 +3381,27 @@ impl Checker {
         ty
     }
 
-    /// `TRec(Data)`: an untyped parameter seen as a `TRec`. The type needs a
-    /// byte layout, a size as TP gave it.
-    fn view_cast(&mut self, e: &Expr, target: &Type) -> Type {
+    /// `TRec(Data)`: an untyped parameter (`arg`) seen as a `TRec` (the type
+    /// `name` names). The type needs a byte layout, a size as TP gave it.
+    fn view_cast(&mut self, e: &Expr, arg: &Expr, name: &str, target: &Type) -> Type {
+        // `TRec(P^)` with `P: Pointer` is memory, not a parameter Ruscal
+        // holds the bytes of; a typed pointer says the same thing.
+        if !matches!(arg.kind, ExprKind::Name(_)) {
+            // The pointer type's name, as TP programs spell it: `TRec`'s is
+            // `PRec`.
+            let pointer = match name.strip_prefix(['T', 't']) {
+                Some(rest) if !rest.is_empty() => format!("P{rest}"),
+                _ => format!("P{name}"),
+            };
+            self.error(
+                e.span,
+                format!(
+                    "Ruscal can't see a `Pointer`'s memory as `{name}` through a type cast; \
+                     cast the pointer instead: `{pointer}(P)^`, with `{pointer} = ^{name}`"
+                ),
+            );
+            return Type::Error;
+        }
         if super::types::serialized_size(target).is_none() {
             self.error(e.span, format!("an untyped parameter can't be seen as a {target}"));
             return Type::Error;
@@ -3624,7 +3663,7 @@ impl Checker {
                 // `TBytes(Data)`: an untyped parameter's bytes, read as a
                 // `TBytes`.
                 if from == Type::Untyped {
-                    return self.view_cast(e, &target);
+                    return self.view_cast(e, &args[0], &ident.name, &target);
                 }
                 // `PNode(p)` and `Pointer(Node1)`: between `Pointer` and a
                 // typed pointer.
