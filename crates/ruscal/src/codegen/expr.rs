@@ -1325,7 +1325,7 @@ impl<'a> Codegen<'a> {
     /// `e`, but a constant with a `SizeOf` in it in the integer type TP
     /// works it out in, so it keeps its name: an index or an `in` operand
     /// (`a[Point::SERIALIZED_SIZE as i16 + 1]`), which take any ordinal.
-    fn sized_constant(&mut self, e: &Expr) -> Code {
+    pub(super) fn sized_constant(&mut self, e: &Expr) -> Code {
         let ty = self.a.type_of(e.id).clone();
         if matches!(ty, Type::IntLit(_)) && self.uses_sizeof(e) && !self.uses_array_bound(e) {
             self.coerce(e, &ty.concrete())
