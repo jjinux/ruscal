@@ -342,7 +342,8 @@ TP 5.5's object-oriented programming.
   p^, n)`, `Move(p^, x, n)`). `GetMem` for a typed pointer allocates the
   whole type, which covers the dynamic-array idiom (`GetMem(a, n *
   SizeOf(Integer))` with `a: ^array[0..999] of Integer`). `FreeMem(p,
-  Size)` frees either
+  Size)` frees either. A type cast of the memory itself, `TRec(p^).A`, is
+  an error that asks for a typed pointer instead, `PRec(p)^.A`
 - `FillChar` and `Move` on any variables, as TP's bytes: between
   different types, part of a record or array, with any value. A count past
   the end of a variable is runtime error 201 (TP overwrote whatever came

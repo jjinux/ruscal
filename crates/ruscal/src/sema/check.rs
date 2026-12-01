@@ -3331,7 +3331,7 @@ impl Checker {
             {
                 self.a.refs.insert(callee.id, sym);
                 if self.place(&args[0], write) == Type::Untyped {
-                    self.view_cast(e, &target)
+                    self.view_cast(e, &args[0], &target)
                 } else {
                     // (TP allows a same-size variable's bytes to be seen as
                     // another type here; the user, 2026-11-10: refuse it.)
@@ -3360,9 +3360,21 @@ impl Checker {
         ty
     }
 
-    /// `TRec(Data)`: an untyped parameter seen as a `TRec`. The type needs a
-    /// byte layout, a size as TP gave it.
-    fn view_cast(&mut self, e: &Expr, target: &Type) -> Type {
+    /// `TRec(Data)`: an untyped parameter (`arg`) seen as a `TRec`. The type
+    /// needs a byte layout, a size as TP gave it.
+    fn view_cast(&mut self, e: &Expr, arg: &Expr, target: &Type) -> Type {
+        // `TRec(P^)` with `P: Pointer` is memory, not a parameter Ruscal
+        // holds the bytes of; a typed pointer says the same thing.
+        if !matches!(arg.kind, ExprKind::Name(_)) {
+            self.error(
+                e.span,
+                format!(
+                    "Ruscal can't see a `Pointer`'s memory as a {target} through a type cast; \
+                     cast the pointer instead: `PT(P)^`, with `PT = ^{target}`"
+                ),
+            );
+            return Type::Error;
+        }
         if super::types::serialized_size(target).is_none() {
             self.error(e.span, format!("an untyped parameter can't be seen as a {target}"));
             return Type::Error;
@@ -3624,7 +3636,7 @@ impl Checker {
                 // `TBytes(Data)`: an untyped parameter's bytes, read as a
                 // `TBytes`.
                 if from == Type::Untyped {
-                    return self.view_cast(e, &target);
+                    return self.view_cast(e, &args[0], &target);
                 }
                 // `PNode(p)` and `Pointer(Node1)`: between `Pointer` and a
                 // typed pointer.
