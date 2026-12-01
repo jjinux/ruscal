@@ -139,7 +139,7 @@ again, which calls every subview, the sender included.
 command calls `Desktop^.Insert` or `Application^.ExecuteDialog` beneath
 it. `TObject.Free` disposes the object whose method it is.
 
-Checked with 80 lines of plain TP (`out/review/owner.pas`: a group, a
+Checked with 80 lines of plain TP (`notes/fpc_units_owner.pas`: a group, a
 view, a button whose `Draw` reads `Owner^.Offset`; no `@Self`, no Free
 Pascal): Ruscal translates it, and it stops at the first button with
 runtime error 204 ("a heap record is used through two references at
