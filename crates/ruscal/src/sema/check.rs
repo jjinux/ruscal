@@ -2085,6 +2085,12 @@ impl Checker {
                 // `case 'a' of`) is typed like a literal: its labels are of
                 // its integer type, or `Char`.
                 let ty = match self.expr(scrutinee) {
+                    // Past LongInt, TP took the literal for a Real; Rust
+                    // has no integer type for it to match on here.
+                    Type::IntLit(n) if !IntKind::LongInt.contains(n) => {
+                        self.error(scrutinee.span, format!("the constant {n} is out of range for LongInt"));
+                        Type::Error
+                    }
                     ty @ Type::IntLit(_) => ty.concrete(),
                     Type::StrLit(1) => Type::Char,
                     ty => ty,
