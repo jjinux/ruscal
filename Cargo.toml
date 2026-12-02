@@ -8,4 +8,4 @@ rust-version = "1.88"
 license = "MIT"
 authors = ["JJ Behrens"]
 repository = "https://github.com/jjinux/ruscal"
-version = "0.7.0"
+version = "0.7.1"

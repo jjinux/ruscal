@@ -7,8 +7,8 @@
 # the two `path` dependencies below to crates.io ones, the same version
 # for both, so the translator and the runtime always match:
 #
-#   ruscal_runtime = "=0.7.0"
-#   ruscal = { version = "=0.7.0", default-features = false }
+#   ruscal_runtime = "=0.7.1"
+#   ruscal = { version = "=0.7.1", default-features = false }
 #
 # The empty `[workspace]` table and the comments about Ruscal's repository
 # can go too. (docs/embedding.md has more.)
