@@ -18,13 +18,13 @@ two `path` dependencies to the crates.io ones below. It needs three things:
 ```toml
 # Cargo.toml
 [dependencies]
-ruscal_runtime = "=0.7.0"
+ruscal_runtime = "=0.7.1"
 
 [build-dependencies]
 # The same version as the runtime, exactly: the code the translator
 # writes calls that runtime. Without the default features, it's just the
 # translator, without the command-line tools.
-ruscal = { version = "=0.7.0", default-features = false }
+ruscal = { version = "=0.7.1", default-features = false }
 
 # Turbo Pascal's integer arithmetic wraps around (32767 + 1 is -32768);
 # Rust's stops with an error in a debug build unless this is off.

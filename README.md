@@ -97,8 +97,8 @@ In your Rust project, add Ruscal's runtime, and Ruscal itself to translate
 the Pascal when it builds (both the same version):
 
 ```sh
-cargo add ruscal_runtime@=0.7.0
-cargo add --build ruscal@=0.7.0 --no-default-features
+cargo add ruscal_runtime@=0.7.1
+cargo add --build ruscal@=0.7.1 --no-default-features
 ```
 
 and in `Cargo.toml`, let Pascal's integer arithmetic wrap around, as it
@@ -342,7 +342,7 @@ To start a project of your own from one of them, copy it out of a clone
 - The whole `rust_calls_pascal` directory (without `target/`, if you've
   built it), run with `cargo run`, changing the two `path` dependencies
   in its `Cargo.toml` to crates.io ones, as the comment at its top shows
-  (`ruscal_runtime = "=0.7.0"`; see
+  (`ruscal_runtime = "=0.7.1"`; see
   [Calling Turbo Pascal from Rust](docs/embedding.md)).
 
 `ruscal run` and `build` put the Cargo project in `out/` in the directory

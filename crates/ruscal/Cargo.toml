@@ -48,7 +48,7 @@ clap = { version = "4", features = ["derive"], optional = true }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"], optional = true }
 # Here the checkout's runtime; on crates.io, the same version exactly
 # (bump it with the workspace version: see docs/releasing.md).
-ruscal_runtime = { path = "../ruscal_runtime", version = "=0.7.0", optional = true }
+ruscal_runtime = { path = "../ruscal_runtime", version = "=0.7.1", optional = true }
 
 [dev-dependencies]
 insta = { version = "1", features = ["glob"] }
